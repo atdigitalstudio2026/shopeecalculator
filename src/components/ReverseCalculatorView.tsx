@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronDown,
+  HelpCircle,
   RotateCcw,
   ShieldAlert,
   SlidersHorizontal,
@@ -66,6 +67,10 @@ export const ReverseCalculatorView: React.FC<ReverseCalculatorViewProps> = ({
   );
   const [showExtraCosts, setShowExtraCosts] = useState(
     input.packingCost > 0 || input.otherFixedCost > 0
+  );
+  const [showTaxGuide, setShowTaxGuide] = useState(false);
+  const [sellerBearsShipping, setSellerBearsShipping] = useState(
+    (input.sellerShippingCostFixed || 0) > 0
   );
   const [receiptScope, setReceiptScope] = useState<'unit' | 'order'>('unit');
 
@@ -177,11 +182,13 @@ export const ReverseCalculatorView: React.FC<ReverseCalculatorViewProps> = ({
       sellerVoucherFixed: 0,
       affiliatePercent: 0,
       autoTopUpPromoFixed: 1055,
+      sellerShippingCostFixed: 0,
       adsAcosPercent: 0,
       taxMode: 'pkp_11',
       hppIncludesPpnInput: true,
       includePph22: true,
     }));
+    setSellerBearsShipping(false);
     setShowExtraCosts(true);
     setReceiptScope('unit');
   };
@@ -862,7 +869,10 @@ export const ReverseCalculatorView: React.FC<ReverseCalculatorViewProps> = ({
                       Program Promo XTRA / Cashback XTRA
                     </div>
                     <div className="text-xs text-slate-500">
-                      Maks Rp10.000/item · Mendapat diskon Live XTRA menjadi 2%
+                      {input.promoXtra !== 'none'
+                        ? PROMO_XTRA_CONFIG[input.promoXtra].description
+                        : 'Maks Rp60rb–Rp80rb/item'}{' '}
+                      · Diskon Live XTRA jadi 2%
                     </div>
                   </div>
                   <div className="text-right shrink-0">
@@ -1170,12 +1180,106 @@ export const ReverseCalculatorView: React.FC<ReverseCalculatorViewProps> = ({
               </div>
             </div>
 
+            {/* Ongkos Kirim (Ditanggung Pembeli vs Penjual / Selisih Berat) */}
+            <div className="pt-4 border-t border-slate-100 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-700">
+                  Estimasi Subtotal Ongkos Kirim
+                </span>
+                <span className="text-xs font-mono tabular-nums text-slate-500">
+                  {result.sellerShippingCostPerUnit > 0
+                    ? `-${formatRupiah(result.sellerShippingCostPerUnit * qty)}/pesanan`
+                    : 'Rp0 (Ditanggung Pembeli)'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSellerBearsShipping(false);
+                    onChange((prev) => ({ ...prev, sellerShippingCostFixed: 0 }));
+                  }}
+                  className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap truncate ${
+                    !sellerBearsShipping && (input.sellerShippingCostFixed || 0) === 0
+                      ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Ditanggung Pembeli (Rp0)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSellerBearsShipping(true)}
+                  className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap truncate ${
+                    sellerBearsShipping || (input.sellerShippingCostFixed || 0) > 0
+                      ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Ditanggung Penjual / Selisih
+                </button>
+              </div>
+
+              {sellerBearsShipping || (input.sellerShippingCostFixed || 0) > 0 ? (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="rev-seller-shipping"
+                    className="block text-xs font-medium text-slate-600"
+                  >
+                    Ongkir / Selisih Berat Ditanggung Penjual (Rp per pesanan)
+                  </label>
+                  <div className="flex items-center rounded-lg border border-slate-200 px-2.5 py-2 focus-within:border-[#EE4D2D]">
+                    <span className="text-xs text-slate-400 mr-1.5">Rp</span>
+                    <input
+                      id="rev-seller-shipping"
+                      type="text"
+                      inputMode="numeric"
+                      value={
+                        (input.sellerShippingCostFixed || 0) > 0
+                          ? formatNumber(input.sellerShippingCostFixed)
+                          : ''
+                      }
+                      onChange={(e) =>
+                        onChange((prev) => ({
+                          ...prev,
+                          sellerShippingCostFixed: parseNumericInput(e.target.value),
+                        }))
+                      }
+                      placeholder="Contoh: 5.000"
+                      className="w-full text-sm font-mono tabular-nums text-slate-900 outline-none"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    Muncul sebagai angka minus di laporan Shopee jika berat/volume paket melebihi input listing atau penjual mengaktifkan opsi &ldquo;Saya akan menanggung ongkos kirim&rdquo;.
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Normalnya ongkir dibayar pembeli atau disubsidi voucher Shopee sehingga impas (Rp0) dan tidak memotong laba penjual.
+                </p>
+              )}
+            </div>
+
             {/* Tax Controls */}
             <div className="pt-4 border-t border-slate-100 space-y-3">
               <div>
-                <span className="block text-xs font-medium text-slate-600 mb-1.5">
-                  Status Pajak Penjual (PPN)
-                </span>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="text-xs font-medium text-slate-700">
+                    Status Pajak Penjual (PPN)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowTaxGuide((v) => !v)}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#D73A1B] hover:text-[#EE4D2D] whitespace-nowrap"
+                  >
+                    <HelpCircle className="h-3.5 w-3.5" />
+                    <span>
+                      {showTaxGuide ? 'Tutup panduan' : 'Bingung pilih yang mana?'}
+                    </span>
+                  </button>
+                </div>
+
                 <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg">
                   {(['non_pkp', 'pkp_11', 'pkp_12'] as TaxMode[]).map((tm) => {
                     const active = input.taxMode === tm;
@@ -1186,17 +1290,55 @@ export const ReverseCalculatorView: React.FC<ReverseCalculatorViewProps> = ({
                         onClick={() =>
                           onChange((prev) => ({ ...prev, taxMode: tm }))
                         }
-                        className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap truncate ${
+                        className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                           active
-                            ? 'bg-white text-slate-900 shadow-xs'
+                            ? 'bg-white text-slate-900 shadow-xs font-semibold'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        {TAX_MODES[tm].label}
+                        {TAX_MODES[tm].shortLabel}
                       </button>
                     );
                   })}
                 </div>
+
+                <p className="text-xs text-slate-500 leading-relaxed mt-2">
+                  {TAX_MODES[input.taxMode].description}
+                </p>
+
+                {showTaxGuide && (
+                  <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50/90 p-3.5 space-y-2 text-xs text-slate-600 leading-relaxed">
+                    <div className="font-semibold text-slate-900">
+                      Ketentuan PPN di Shopee (Bukan ditentukan Shopee, tapi status pajak usaha Anda):
+                    </div>
+                    <ul className="space-y-1.5 list-disc pl-4">
+                      <li>
+                        <span className="font-semibold text-slate-800">
+                          PPN atas Biaya Shopee (11%):
+                        </span>{' '}
+                        Sudah otomatis masuk di tarif Biaya Admin &amp; Layanan untuk semua toko, tidak perlu dipilih di sini.
+                      </li>
+                      <li>
+                        <span className="font-semibold text-slate-800">
+                          Pilih Non-PKP (0%):
+                        </span>{' '}
+                        Jika usaha Anda belum dikukuhkan PKP (umumnya UMKM omzet di bawah Rp4,8 Miliar/tahun).
+                      </li>
+                      <li>
+                        <span className="font-semibold text-slate-800">
+                          Pilih PKP · PPN 11%:
+                        </span>{' '}
+                        Jika PT/CV/usaha Anda sudah PKP &amp; menjual barang umum (makanan, fashion, kosmetik, elektronik biasa). Shopee tidak memotong PPN ini di saldo cair, tetapi Anda wajib menyetorkannya sendiri ke DJP.
+                      </li>
+                      <li>
+                        <span className="font-semibold text-slate-800">
+                          Pilih PKP · PPN 12%:
+                        </span>{' '}
+                        Khusus PKP yang menjual barang mewah objek PPnBM (sangat jarang untuk produk Shopee biasa).
+                      </li>
+                    </ul>
+                  </div>
+                )}
               </div>
 
               {input.taxMode !== 'non_pkp' && (
@@ -1465,6 +1607,29 @@ export const ReverseCalculatorView: React.FC<ReverseCalculatorViewProps> = ({
                 <span>Subtotal Pesanan</span>
                 <span className="font-mono tabular-nums">
                   {formatRupiah(result.sellingPrice * multiplier)}
+                </span>
+              </div>
+
+              {/* Estimasi Subtotal Ongkos Kirim (Persis posisi Seller Centre Shopee) */}
+              <div className="flex items-center justify-between font-semibold text-slate-800">
+                <div>
+                  <span>Estimasi Subtotal Ongkos Kirim</span>
+                  {result.sellerShippingCostPerUnit > 0 && (
+                    <span className="block font-normal text-[11px] text-slate-500">
+                      Selisih berat / ongkir ditanggung penjual
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`font-mono tabular-nums shrink-0 ${
+                    result.sellerShippingCostPerUnit > 0
+                      ? 'text-slate-900'
+                      : 'text-slate-500 font-normal'
+                  }`}
+                >
+                  {result.sellerShippingCostPerUnit > 0
+                    ? `-${formatRupiah(result.sellerShippingCostPerUnit * multiplier)}`
+                    : 'Rp0'}
                 </span>
               </div>
 

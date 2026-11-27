@@ -4,6 +4,7 @@ import {
   Copy,
   Search,
   ChevronDown,
+  HelpCircle,
   AlertTriangle,
   TrendingUp,
   SlidersHorizontal,
@@ -63,9 +64,11 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
     input.adsAcosPercent > 0 ||
       input.affiliatePercent > 0 ||
       input.sellerVoucherFixed > 0 ||
-      input.autoTopUpPromoFixed > 0
+      input.autoTopUpPromoFixed > 0 ||
+      (input.sellerShippingCostFixed || 0) > 0
   );
   const [copiedPrice, setCopiedPrice] = useState(false);
+  const [showTaxGuide, setShowTaxGuide] = useState(false);
 
   const selectedCategory = useMemo(
     () => getCategoryById(input.categoryId),
@@ -1023,6 +1026,22 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                     placeholder="0"
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="seller-shipping-input"
+                    className="block text-xs font-medium text-slate-600 mb-1"
+                  >
+                    Ongkir / Selisih Berat Ditanggung Penjual (Rp/pesanan — isi 0 jika ditanggung pembeli)
+                  </label>
+                  <CurrencyInput
+                    id="seller-shipping-input"
+                    value={input.sellerShippingCostFixed || 0}
+                    onChange={(val) =>
+                      onChange((prev) => ({ ...prev, sellerShippingCostFixed: val }))
+                    }
+                    placeholder="0"
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -1030,13 +1049,20 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
 
         {/* Section 5: Pajak PPN Otomatis */}
         <div className="p-5 space-y-3.5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-semibold text-slate-900">
-              Pajak PPN & PPh Otomatis
+              Pajak PPN &amp; PPh Otomatis
             </h3>
-            <span className="text-xs font-mono tabular-nums text-blue-700 font-medium">
-              {taxMeta.shortLabel}
-            </span>
+            <button
+              type="button"
+              onClick={() => setShowTaxGuide((v) => !v)}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#D73A1B] hover:text-[#EE4D2D] whitespace-nowrap"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span>
+                {showTaxGuide ? 'Tutup panduan' : 'Bingung pilih yang mana?'}
+              </span>
+            </button>
           </div>
 
           <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-lg">
@@ -1063,6 +1089,40 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
           <p className="text-xs text-slate-500 leading-relaxed">
             {taxMeta.description}
           </p>
+
+          {showTaxGuide && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50/90 p-3.5 space-y-2 text-xs text-slate-600 leading-relaxed">
+              <div className="font-semibold text-slate-900">
+                Ketentuan PPN di Shopee (Mengikuti status pajak usaha Anda di DJP):
+              </div>
+              <ul className="space-y-1.5 list-disc pl-4">
+                <li>
+                  <span className="font-semibold text-slate-800">
+                    PPN atas Biaya Shopee (11%):
+                  </span>{' '}
+                  Sudah otomatis termasuk di tarif Biaya Admin &amp; Layanan untuk semua penjual.
+                </li>
+                <li>
+                  <span className="font-semibold text-slate-800">
+                    Pilih Non-PKP (0%):
+                  </span>{' '}
+                  Jika usaha belum PKP (umumnya omzet di bawah Rp4,8 Miliar/tahun).
+                </li>
+                <li>
+                  <span className="font-semibold text-slate-800">
+                    Pilih PKP · PPN 11%:
+                  </span>{' '}
+                  Jika usaha sudah PKP &amp; menjual barang umum non-mewah (disetor sendiri ke DJP, tidak dipotong saldo Shopee).
+                </li>
+                <li>
+                  <span className="font-semibold text-slate-800">
+                    Pilih PKP · PPN 12%:
+                  </span>{' '}
+                  Khusus PKP yang menjual barang mewah objek PPnBM.
+                </li>
+              </ul>
+            </div>
+          )}
 
           {input.taxMode !== 'non_pkp' && (
             <label className="flex items-start gap-2.5 cursor-pointer select-none pt-1">
@@ -1685,6 +1745,23 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                       </td>
                       <td className="py-2.5 pl-3 pr-6 text-right font-mono tabular-nums text-slate-700">
                         -{formatRupiah(result.orderProcessingFeePerUnit)}
+                      </td>
+                    </tr>
+                  )}
+
+                  {result.sellerShippingCostPerUnit > 0 && (
+                    <tr className="hover:bg-slate-50/60">
+                      <td className="py-2.5 pl-6 pr-3 text-slate-700">
+                        <div>Estimasi Subtotal Ongkos Kirim</div>
+                        <div className="text-xs text-slate-400">
+                          Ongkir / selisih berat ditanggung penjual
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-slate-500">
+                        Flat
+                      </td>
+                      <td className="py-2.5 pl-3 pr-6 text-right font-mono tabular-nums text-slate-700">
+                        -{formatRupiah(result.sellerShippingCostPerUnit)}
                       </td>
                     </tr>
                   )}

@@ -167,21 +167,21 @@ export const TAX_MODES: Record<
     shortLabel: 'Non-PKP (0%)',
     ppnRate: 0,
     description:
-      'Omzet di bawah Rp4,8 M/tahun. Tanpa PPN keluaran; biaya admin Shopee sudah termasuk PPN 11%.',
+      'Untuk usaha/toko yang belum PKP (umumnya omzet di bawah Rp4,8 M/tahun). Anda tidak menyetor PPN jualan barang; PPN 11% biaya admin Shopee sudah otomatis termasuk di tarif admin.',
   },
   pkp_11: {
     label: 'PKP — PPN 11% Efektif (Barang Umum)',
     shortLabel: 'PKP · PPN 11%',
     ppnRate: 11,
     description:
-      'DPP Nilai Lain (11/12 × 12% = 11% efektif). Harga tayang inklusif PPN; PPh 22 dihitung 0,5% dari DPP.',
+      'Untuk usaha/PT/CV yang sudah PKP & menjual barang umum non-mewah (PMK 131/2024: 11/12 × 12% = 11% efektif). PPN jualan tidak dipotong Shopee, melainkan disetor sendiri ke DJP; PPh 22 Shopee dihitung 0,5% × DPP.',
   },
   pkp_12: {
     label: 'PKP — PPN 12% Penuh (Barang Mewah)',
     shortLabel: 'PKP · PPN 12%',
     ppnRate: 12,
     description:
-      'Tarif PPN 12% penuh untuk Barang Kena Pajak tergolong mewah (PPnBM). Harga tayang inklusif PPN.',
+      'Khusus usaha PKP yang menjual barang mewah objek PPnBM (sangat jarang untuk produk harian). Harga tayang dianggap inklusif PPN 12%.',
   },
 };
 

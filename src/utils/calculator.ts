@@ -47,6 +47,7 @@ export interface CalculatorInput {
   affiliatePercent: number; // Komisi Shopee Affiliate %
   sellerVoucherFixed: number; // Voucher toko nominal Rp per pcs
   autoTopUpPromoFixed: number; // Biaya Isi Saldo Otomatis (dari penghasilan), Rp per pcs
+  sellerShippingCostFixed: number; // Estimasi Ongkir / Selisih Berat ditanggung penjual (Rp per pesanan)
 
   // Tax settings
   taxMode: TaxMode;
@@ -95,7 +96,8 @@ export interface CalculationResult {
   affiliateFee: FeeLineResult;
   sellerVoucherFixed: number;
   autoTopUpPromoFixed: number; // Biaya Promosi (Isi Saldo Otomatis dari penghasilan)
-  totalShopeeDeductions: number; // Total potongan layanan & platform Shopee (sebelum pajak)
+  sellerShippingCostPerUnit: number; // Estimasi Subtotal Ongkos Kirim ditanggung penjual per pcs
+  totalShopeeDeductions: number; // Total potongan layanan, ongkir penjual & platform Shopee (sebelum pajak)
   shopeePayout: number; // Estimasi Total Penghasilan (Dana Cair Saldo Penjual setelah potongan & PPh 22)
 
   // Marketing (external/ad wallet)
@@ -166,6 +168,7 @@ export const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   affiliatePercent: 0,
   sellerVoucherFixed: 0,
   autoTopUpPromoFixed: 0,
+  sellerShippingCostFixed: 0,
 
   taxMode: 'pkp_11',
   hppIncludesPpnInput: true,
@@ -269,6 +272,8 @@ export function calculateAtPrice(
 
   const sellerVoucherFixed = Math.max(0, input.sellerVoucherFixed);
   const autoTopUpPromoFixed = Math.max(0, input.autoTopUpPromoFixed || 0);
+  const sellerShippingCostPerUnit =
+    Math.max(0, input.sellerShippingCostFixed || 0) / qty;
 
   // Admin fee (uncapped %, sudah termasuk PPN 11% admin)
   const adminAmount = (P * rates.adminRate) / 100;
@@ -370,8 +375,9 @@ export function calculateAtPrice(
   const pph22 = (dpp * rates.pph22Rate) / 100;
   const totalTaxBurden = ppnNetPayable + pph22;
 
-  // Total Shopee platform & service deductions (excluding tax)
+  // Total Shopee platform, shipping & service deductions (excluding tax)
   const totalShopeeDeductions =
+    sellerShippingCostPerUnit +
     totalPlatformFees +
     goxAmount +
     promoAmount +
@@ -416,6 +422,7 @@ export function calculateAtPrice(
     affiliateFee,
     sellerVoucherFixed,
     autoTopUpPromoFixed,
+    sellerShippingCostPerUnit,
     totalShopeeDeductions,
     shopeePayout,
     adsFee,
@@ -659,7 +666,7 @@ export function compareProgramScenarios(
     {
       id: 'gox_promo',
       label: 'GO XTRA + Promo XTRA',
-      summary: 'Tambah potongan Cashback / Promo 4,5% (maks Rp10rb)',
+      summary: 'Tambah potongan Promo XTRA 4,5% (maks Rp60rb/item)',
       enableGox: true,
       promoXtra: 'xtra',
       enableLiveXtra: false,
@@ -667,7 +674,7 @@ export function compareProgramScenarios(
     {
       id: 'gox_live',
       label: 'GO XTRA + Shopee Live XTRA',
-      summary: 'Tambah layanan Live XTRA 3,0% (maks Rp10rb)',
+      summary: 'Tambah layanan Live XTRA 3,0% (maks Rp40rb/item)',
       enableGox: true,
       promoXtra: 'none',
       enableLiveXtra: true,
