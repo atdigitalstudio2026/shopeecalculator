@@ -1,0 +1,6 @@
+{
+  "name": "LabaShopee — Kalkulator Harga Jual Shopee",
+  "description": "Kalkulator harga jual ideal Shopee dari HPP dengan perhitungan otomatis biaya admin sesuai tipe toko dan kategori barang, Gratis Ongkir XTRA, Promo XTRA, pajak PPN, dan target margin keuntungan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
