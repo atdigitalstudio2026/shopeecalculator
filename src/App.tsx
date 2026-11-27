@@ -14,6 +14,11 @@ import {
 import { ActiveTab, Sidebar } from './components/Sidebar';
 import { CalculatorView } from './components/CalculatorView';
 
+const ReverseCalculatorView = lazy(() =>
+  import('./components/ReverseCalculatorView').then((m) => ({
+    default: m.ReverseCalculatorView,
+  }))
+);
 const ComparisonView = lazy(() =>
   import('./components/ComparisonView').then((m) => ({
     default: m.ComparisonView,
@@ -121,6 +126,10 @@ const TAB_TITLES: Record<ActiveTab, { breadcrumb: string; title: string }> = {
     breadcrumb: 'Workspace / Kalkulator Harga',
     title: 'Kalkulator Harga Jual Ideal',
   },
+  reverse: {
+    breadcrumb: 'Workspace / Perhitungan Terbalik',
+    title: 'Perhitungan Terbalik (Cek Potongan & Laba)',
+  },
   comparison: {
     breadcrumb: 'Workspace / Perbandingan Toko',
     title: 'Perbandingan Tipe Toko',
@@ -145,6 +154,14 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const result = useMemo(() => computePricing(input), [input]);
+  const reverseResult = useMemo(
+    () =>
+      computePricing({
+        ...input,
+        calcMode: 'check_margin',
+      }),
+    [input]
+  );
 
   useEffect(() => {
     try {
@@ -161,14 +178,20 @@ export default function App() {
     }, 2600);
   };
 
-  const handleSaveSku = () => {
-    if (!result.feasible || result.sellingPrice <= 0) {
+  const handleSaveSku = (modeOverride?: 'find_price' | 'check_margin') => {
+    const effectiveMode =
+      modeOverride ?? (activeTab === 'reverse' ? 'check_margin' : input.calcMode);
+    const activeRes =
+      effectiveMode === 'check_margin' ? reverseResult : result;
+
+    if (!activeRes.feasible || activeRes.sellingPrice <= 0) {
       showToast('Pastikan perhitungan valid sebelum menyimpan SKU.');
       return;
     }
     const newItem = buildSavedSku(
       {
         ...input,
+        calcMode: effectiveMode,
         productName: input.productName.trim() || 'Produk Shopee Baru',
       },
       `sku-${Date.now()}`
@@ -183,7 +206,7 @@ export default function App() {
       ...item.input,
       autoDetectCategory: item.input.autoDetectCategory ?? false,
     });
-    setActiveTab('calculator');
+    setActiveTab(item.input.calcMode === 'check_margin' ? 'reverse' : 'calculator');
     showToast(`Memuat simulasi "${item.input.productName}"`);
   };
 
@@ -222,6 +245,17 @@ export default function App() {
     showToast(`Kategori "${cat.name}" diterapkan`);
   };
 
+  const handleOpenForwardWithTarget = (targetMargin: number) => {
+    setInput((prev) => ({
+      ...prev,
+      calcMode: 'find_price',
+      marginMode: 'margin_price',
+      targetMarginPercent: targetMargin,
+    }));
+    setActiveTab('calculator');
+    showToast(`Dibuka di Kalkulator Harga Ideal (target margin ${targetMargin}%)`);
+  };
+
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
       {/* Left Navigation Sidebar */}
@@ -257,10 +291,10 @@ export default function App() {
           </div>
 
           <div className="shrink-0">
-            {activeTab === 'calculator' ? (
+            {activeTab === 'calculator' || activeTab === 'reverse' ? (
               <button
                 type="button"
-                onClick={handleSaveSku}
+                onClick={() => handleSaveSku()}
                 className="px-4 py-2 text-xs font-semibold text-white bg-[#EE4D2D] hover:bg-[#D73A1B] rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 Simpan ke Daftar SKU
@@ -285,7 +319,7 @@ export default function App() {
               result={result}
               onChange={setInput}
               onReset={handleReset}
-              onSaveSku={handleSaveSku}
+              onSaveSku={() => handleSaveSku()}
               onGoToComparison={() => setActiveTab('comparison')}
             />
           )}
@@ -298,6 +332,17 @@ export default function App() {
                 </div>
               }
             >
+              {activeTab === 'reverse' && (
+                <ReverseCalculatorView
+                  input={input}
+                  result={reverseResult}
+                  onChange={setInput}
+                  onReset={handleReset}
+                  onSaveSku={() => handleSaveSku('check_margin')}
+                  onOpenForwardWithTarget={handleOpenForwardWithTarget}
+                />
+              )}
+
               {activeTab === 'comparison' && (
                 <ComparisonView
                   input={input}

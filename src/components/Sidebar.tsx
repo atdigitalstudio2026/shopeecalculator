@@ -1,13 +1,19 @@
 import React from 'react';
 import {
   Calculator,
+  ArrowLeftRight,
   Scale,
   BookmarkCheck,
   BookOpen,
   X,
 } from 'lucide-react';
 
-export type ActiveTab = 'calculator' | 'comparison' | 'saved' | 'rates';
+export type ActiveTab =
+  | 'calculator'
+  | 'reverse'
+  | 'comparison'
+  | 'saved'
+  | 'rates';
 
 interface SidebarProps {
   activeTab: ActiveTab;
@@ -26,8 +32,14 @@ const NAV_ITEMS: {
   {
     id: 'calculator',
     label: 'Kalkulator Harga',
-    description: 'Hitung harga ideal & margin',
+    description: 'HPP → harga jual ideal',
     icon: Calculator,
+  },
+  {
+    id: 'reverse',
+    label: 'Perhitungan Terbalik',
+    description: 'Harga jual & HPP → cek laba',
+    icon: ArrowLeftRight,
   },
   {
     id: 'comparison',

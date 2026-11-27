@@ -617,6 +617,123 @@ export function generateMarginSensitivity(
   });
 }
 
+export interface ProgramScenarioRow {
+  id: string;
+  label: string;
+  summary: string;
+  enableGox: boolean;
+  promoXtra: PromoXtraType;
+  enableLiveXtra: boolean;
+  isCurrent: boolean;
+  result: CalculationResult;
+}
+
+export function compareProgramScenarios(
+  input: CalculatorInput,
+  sellingPrice: number
+): ProgramScenarioRow[] {
+  const baseScenarios: {
+    id: string;
+    label: string;
+    summary: string;
+    enableGox: boolean;
+    promoXtra: PromoXtraType;
+    enableLiveXtra: boolean;
+  }[] = [
+    {
+      id: 'basic',
+      label: 'Tanpa Program XTRA',
+      summary: 'Hanya Admin, Proses Pesanan & Pembayaran Mall',
+      enableGox: false,
+      promoXtra: 'none',
+      enableLiveXtra: false,
+    },
+    {
+      id: 'gox_only',
+      label: 'Gratis Ongkir XTRA',
+      summary: 'Program paling umum di Shopee',
+      enableGox: true,
+      promoXtra: 'none',
+      enableLiveXtra: false,
+    },
+    {
+      id: 'gox_promo',
+      label: 'GO XTRA + Promo XTRA',
+      summary: 'Tambah potongan Cashback / Promo 4,5% (maks Rp10rb)',
+      enableGox: true,
+      promoXtra: 'xtra',
+      enableLiveXtra: false,
+    },
+    {
+      id: 'gox_live',
+      label: 'GO XTRA + Shopee Live XTRA',
+      summary: 'Tambah layanan Live XTRA 3,0% (maks Rp10rb)',
+      enableGox: true,
+      promoXtra: 'none',
+      enableLiveXtra: true,
+    },
+    {
+      id: 'all_xtra',
+      label: 'Paket Lengkap XTRA',
+      summary: 'GO XTRA + Promo XTRA + Live XTRA (diskon 2,0%)',
+      enableGox: true,
+      promoXtra: 'xtra',
+      enableLiveXtra: true,
+    },
+  ];
+
+  const hasExactMatch = baseScenarios.some(
+    (s) =>
+      s.enableGox === input.enableGox &&
+      s.promoXtra === input.promoXtra &&
+      s.enableLiveXtra === input.enableLiveXtra
+  );
+
+  const scenarios = hasExactMatch
+    ? baseScenarios
+    : [
+        ...baseScenarios,
+        {
+          id: 'custom_current',
+          label: 'Kombinasi Aktif Anda',
+          summary: [
+            input.enableGox ? 'GO XTRA' : null,
+            input.promoXtra === 'xtra'
+              ? 'Promo XTRA'
+              : input.promoXtra === 'xtra_plus'
+              ? 'Promo XTRA+'
+              : null,
+            input.enableLiveXtra ? 'Live XTRA' : null,
+          ]
+            .filter(Boolean)
+            .join(' + ') || 'Konfigurasi kustom',
+          enableGox: input.enableGox,
+          promoXtra: input.promoXtra,
+          enableLiveXtra: input.enableLiveXtra,
+        },
+      ];
+
+  return scenarios.map((sc) => {
+    const scenarioInput: CalculatorInput = {
+      ...input,
+      enableGox: sc.enableGox,
+      promoXtra: sc.promoXtra,
+      enableLiveXtra: sc.enableLiveXtra,
+      calcMode: 'check_margin',
+      manualSellingPrice: sellingPrice,
+    };
+    const isCurrent =
+      sc.enableGox === input.enableGox &&
+      sc.promoXtra === input.promoXtra &&
+      sc.enableLiveXtra === input.enableLiveXtra;
+    return {
+      ...sc,
+      isCurrent,
+      result: computePricing(scenarioInput),
+    };
+  });
+}
+
 export function formatRupiah(value: number): string {
   if (!Number.isFinite(value)) return 'Rp0';
   const rounded = Math.round(value);
