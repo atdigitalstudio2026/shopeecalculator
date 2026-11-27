@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Menu, CheckCircle2 } from 'lucide-react';
 import { getCategoryById, ShopType } from './data/shopeeFees';
 import {
@@ -9,9 +9,22 @@ import {
 } from './utils/calculator';
 import { ActiveTab, Sidebar } from './components/Sidebar';
 import { CalculatorView } from './components/CalculatorView';
-import { ComparisonView } from './components/ComparisonView';
-import { SavedSkusView } from './components/SavedSkusView';
-import { RateReferenceView } from './components/RateReferenceView';
+
+const ComparisonView = lazy(() =>
+  import('./components/ComparisonView').then((m) => ({
+    default: m.ComparisonView,
+  }))
+);
+const SavedSkusView = lazy(() =>
+  import('./components/SavedSkusView').then((m) => ({
+    default: m.SavedSkusView,
+  }))
+);
+const RateReferenceView = lazy(() =>
+  import('./components/RateReferenceView').then((m) => ({
+    default: m.RateReferenceView,
+  }))
+);
 
 const STORAGE_KEY_SKUS = 'labashopee_saved_skus_v1';
 
@@ -267,27 +280,37 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'comparison' && (
-            <ComparisonView
-              input={input}
-              currentResult={result}
-              onApplyShopType={handleApplyShopType}
-            />
-          )}
+          {activeTab !== 'calculator' && (
+            <Suspense
+              fallback={
+                <div className="bg-white border border-slate-200 rounded-xl p-8 text-sm text-slate-500">
+                  Memuat tampilan...
+                </div>
+              }
+            >
+              {activeTab === 'comparison' && (
+                <ComparisonView
+                  input={input}
+                  currentResult={result}
+                  onApplyShopType={handleApplyShopType}
+                />
+              )}
 
-          {activeTab === 'saved' && (
-            <SavedSkusView
-              items={savedSkus}
-              onLoadItem={handleLoadSku}
-              onDeleteItem={handleDeleteSku}
-              onGoToCalculator={() => setActiveTab('calculator')}
-            />
-          )}
+              {activeTab === 'saved' && (
+                <SavedSkusView
+                  items={savedSkus}
+                  onLoadItem={handleLoadSku}
+                  onDeleteItem={handleDeleteSku}
+                  onGoToCalculator={() => setActiveTab('calculator')}
+                />
+              )}
 
-          {activeTab === 'rates' && (
-            <RateReferenceView
-              onSelectCategory={handleSelectCategoryFromRef}
-            />
+              {activeTab === 'rates' && (
+                <RateReferenceView
+                  onSelectCategory={handleSelectCategoryFromRef}
+                />
+              )}
+            </Suspense>
           )}
         </main>
       </div>
