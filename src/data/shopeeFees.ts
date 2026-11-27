@@ -27,11 +27,12 @@ export interface ProductCategory {
   id: string;
   name: string;
   group: CategoryGroup;
+  mallGroup?: CategoryGroup; // Kelompok kategori khusus Shopee Mall jika berbeda dari Non-Star/Star+
   mallTierLabel: string; // Klasifikasi kelompok khusus Shopee Mall
   examples: string;
   keywords: string[]; // Kata kunci deteksi otomatis dari Nama Produk / SKU
   defaultSize: ProductSizeType;
-  adminRate: Record<ShopType, number>; // persentase terbaru Shopee ID (sudah termasuk PPN admin)
+  adminRate: Record<ShopType, number>; // persentase terbaru Shopee ID (sudah termasuk PPN 11% admin)
   goxRate: {
     standard: Record<ShopType, number>;
     special: Record<ShopType, number>;
@@ -55,27 +56,27 @@ export const SHOP_TYPES: ShopTypeMeta[] = [
     label: 'Non-Star (Reguler)',
     shortLabel: 'Non-Star',
     description:
-      'Penjual reguler (>50 pesanan terselesaikan). Tarif admin dasar Kategori A–E terbaru Shopee.',
-    adminNote: 'Sudah termasuk PPN biaya admin',
-    policySummary: 'Skema Kategori A–E Non-Star (2,50% – 10,00%)',
+      'Penjual reguler (>50 pesanan terselesaikan). Tanpa Biaya Pembayaran 1,8%; tarif admin Kategori A–E.',
+    adminNote: 'Sudah termasuk PPN 11% biaya admin',
+    policySummary: 'Kategori A–E Non-Star (2,50% – 10,00%)',
   },
   {
     id: 'star',
     label: 'Star / Star+',
     shortLabel: 'Star / Star+',
     description:
-      'Toko berpredikat Star & Star+ dengan eksposur pencarian prioritas dan penyesuaian tarif layanan.',
+      'Toko berpredikat Star & Star+ dengan eksposur prioritas. Tanpa Biaya Pembayaran 1,8%.',
     adminNote: 'Tarif admin & GO XTRA Star/Star+',
-    policySummary: 'Skema Kategori A–E Star/Star+ (3,00% – 10,50%)',
+    policySummary: 'Kategori A–E Star/Star+ (3,00% – 10,50%)',
   },
   {
     id: 'mall',
     label: 'Shopee Mall',
     shortLabel: 'Shopee Mall',
     description:
-      'Brand resmi & distributor terverifikasi dengan struktur klasifikasi kategori khusus Shopee Mall.',
-    adminNote: 'Klasifikasi & tarif khusus Shopee Mall',
-    policySummary: 'Skema Kategori Resmi Mall (2,50% – 11,70%)',
+      'Brand resmi terverifikasi. Dikenakan Biaya Admin Mall + Biaya Pembayaran 1,80% (maks Rp50rb/qty).',
+    adminNote: 'Admin Mall + Biaya Pembayaran 1,80%',
+    policySummary: 'Skema Mall (Admin 2,50%–11,70% + Bayar 1,80%)',
   },
 ];
 
@@ -86,7 +87,7 @@ export const CATEGORY_GROUP_META: Record<
   A: {
     label: 'Kategori A',
     summary:
-      'Fashion, kecantikan, aksesoris, perlengkapan rumah, FMCG & gaya hidup',
+      'Fashion, kecantikan, aksesoris, perlengkapan rumah, camilan & gaya hidup',
   },
   B: {
     label: 'Kategori B',
@@ -106,8 +107,18 @@ export const CATEGORY_GROUP_META: Record<
   E: {
     label: 'Kategori E',
     summary:
-      'Logam mulia, perhiasan berharga, produk investasi & voucher digital',
+      'Bahan pokok/kurma/sembako (Mall), logam mulia, perhiasan berharga & voucher digital',
   },
+};
+
+export const MALL_PAYMENT_FEE_CONFIG = {
+  rate: 1.8, // 1,80% khusus Shopee Mall (terpisah dari Biaya Administrasi)
+  cap: 50000, // Maksimal Rp50.000 per kuantitas produk
+};
+
+export const PPH22_MARKETPLACE_CONFIG = {
+  rate: 0.5, // 0,5% sesuai PMK 37/2025 (PKP: 0,5% × DPP; Non-PKP: 0,5% × Harga Bruto)
+  thresholdNote: 'Dipotong otomatis Shopee untuk penjual omzet > Rp500 juta/tahun',
 };
 
 export const GOX_CAPS: Record<ProductSizeType, number> = {
@@ -156,21 +167,21 @@ export const TAX_MODES: Record<
     shortLabel: 'Non-PKP (0%)',
     ppnRate: 0,
     description:
-      'Omzet di bawah Rp4,8 M/tahun. Harga jual tanpa PPN keluaran; biaya admin Shopee sudah termasuk PPN.',
+      'Omzet di bawah Rp4,8 M/tahun. Tanpa PPN keluaran; biaya admin Shopee sudah termasuk PPN 11%.',
   },
   pkp_11: {
     label: 'PKP — PPN 11% Efektif (Barang Umum)',
     shortLabel: 'PKP · PPN 11%',
     ppnRate: 11,
     description:
-      'DPP Nilai Lain (11/12 × 12% = 11% efektif) untuk barang umum non-mewah. Harga tayang inklusif PPN.',
+      'DPP Nilai Lain (11/12 × 12% = 11% efektif). Harga tayang inklusif PPN; PPh 22 dihitung 0,5% dari DPP.',
   },
   pkp_12: {
     label: 'PKP — PPN 12% Penuh (Barang Mewah)',
     shortLabel: 'PKP · PPN 12%',
     ppnRate: 12,
     description:
-      'Tarif PPN 12% penuh untuk kelompok Barang Kena Pajak tergolong mewah (PPnBM). Harga tayang inklusif PPN.',
+      'Tarif PPN 12% penuh untuk Barang Kena Pajak tergolong mewah (PPnBM). Harga tayang inklusif PPN.',
   },
 };
 
@@ -470,12 +481,7 @@ export const PRODUCT_CATEGORIES: ProductCategory[] = [
       'frozen',
       'mie',
       'mi instan',
-      'beras',
-      'minyak goreng',
-      'gula',
-      'tepung',
       'sirup',
-      'kurma',
       'kacang',
       'almond',
       'granola',
@@ -488,9 +494,9 @@ export const PRODUCT_CATEGORIES: ProductCategory[] = [
       'makanan',
     ],
     defaultSize: 'standard',
-    adminRate: { non_star: 10.0, star: 10.25, mall: 9.5 },
+    adminRate: { non_star: 10.0, star: 10.25, mall: 8.5 },
     goxRate: {
-      standard: { non_star: 4.5, star: 5.0, mall: 5.0 },
+      standard: { non_star: 4.5, star: 5.0, mall: 4.5 },
       special: { non_star: 6.0, star: 6.5, mall: 6.5 },
     },
   },
@@ -1120,9 +1126,54 @@ export const PRODUCT_CATEGORIES: ProductCategory[] = [
     },
   },
   {
+    id: 'kurma_bahan_pokok',
+    name: 'Bahan Pokok, Kurma, Buah Kering & Sembako',
+    group: 'E',
+    mallGroup: 'E',
+    mallTierLabel: 'Mall Groceries & Dried Fruit',
+    examples: 'Kurma Date Crown, Ajwa, Sukari, kismis, beras, minyak goreng, gula, tepung',
+    keywords: [
+      'kurma',
+      'date crown',
+      'dates',
+      'khenaizi',
+      'khalas',
+      'ajwa',
+      'sukari',
+      'sukkari',
+      'medjool',
+      'tunisia',
+      'lulu',
+      'kismis',
+      'buah kering',
+      'dried fruit',
+      'kacang arab',
+      'pistachio',
+      'chia seed',
+      'beras',
+      'minyak goreng',
+      'gula pasir',
+      'gula aren',
+      'tepung terigu',
+      'tepung',
+      'sembako',
+      'bahan pokok',
+      'telur',
+      'garam',
+      'santan',
+    ],
+    defaultSize: 'standard',
+    adminRate: { non_star: 5.25, star: 5.75, mall: 6.2 },
+    goxRate: {
+      standard: { non_star: 4.0, star: 4.5, mall: 4.5 },
+      special: { non_star: 5.5, star: 6.0, mall: 6.0 },
+    },
+  },
+  {
     id: 'produk_digital_voucher',
     name: 'Produk Digital, Voucher & Tiket',
     group: 'E',
+    mallGroup: 'E',
     mallTierLabel: 'Mall Digital & Vouchers',
     examples: 'Voucher belanja, e-voucher makanan, langganan software, tiket',
     keywords: [
@@ -1201,28 +1252,39 @@ const SPECIAL_SIZE_KEYWORDS = [
 ];
 
 export const SAMPLE_PRODUCT_PROMPTS: { label: string; name: string; hpp: number }[] = [
+  { label: 'Kurma Date Crown', name: 'Date Crown Kurma Khenaizi (1kg) dari UAE in Box', hpp: 58000 },
   { label: 'Gamis Linen', name: 'Gamis Linen Premium Wanita', hpp: 85000 },
   { label: 'Serum Niacinamide', name: 'Serum Wajah Niacinamide 30ml', hpp: 38000 },
   { label: 'TWS Earbuds', name: 'TWS Bluetooth Earbuds ANC', hpp: 115000 },
   { label: 'Susu Formula', name: 'Susu Formula Anak SGM 900g', hpp: 72000 },
   { label: 'iPhone 15', name: 'iPhone 15 128GB Garansi Resmi', hpp: 11200000 },
   { label: 'Kulkas 2 Pintu', name: 'Kulkas 2 Pintu Inverter 250L', hpp: 2950000 },
-  { label: 'Emas Antam', name: 'Logam Mulia Emas Antam 1 Gram 24K', hpp: 1450000 },
 ];
 
 export function getCategoryById(id: string): ProductCategory {
   return PRODUCT_CATEGORIES.find((c) => c.id === id) ?? PRODUCT_CATEGORIES[0];
 }
 
+export function getEffectiveCategoryGroup(
+  category: ProductCategory,
+  shopType: ShopType
+): CategoryGroup {
+  if (shopType === 'mall' && category.mallGroup) {
+    return category.mallGroup;
+  }
+  return category.group;
+}
+
 export function getShopGroupDisplayLabel(
   category: ProductCategory,
   shopType: ShopType
 ): string {
+  const grp = getEffectiveCategoryGroup(category, shopType);
   if (shopType === 'mall') {
-    return `${category.mallTierLabel} (Kat. ${category.group})`;
+    return `${category.mallTierLabel} (Kat. ${grp})`;
   }
   const shopShort = shopType === 'star' ? 'Star/Star+' : 'Non-Star';
-  return `Kategori ${category.group} · ${shopShort}`;
+  return `Kategori ${grp} · ${shopShort}`;
 }
 
 /**

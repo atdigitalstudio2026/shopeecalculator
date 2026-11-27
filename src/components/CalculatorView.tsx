@@ -14,9 +14,11 @@ import {
   CategoryGroup,
   detectCategoryFromProductName,
   getCategoryById,
+  getEffectiveCategoryGroup,
   getShopGroupDisplayLabel,
   GOX_CAPS,
   LIVE_XTRA_CONFIG,
+  MALL_PAYMENT_FEE_CONFIG,
   MarginMode,
   PRODUCT_CATEGORIES,
   PROMO_XTRA_CONFIG,
@@ -58,7 +60,10 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
   const [catSearch, setCatSearch] = useState('');
   const [catGroupFilter, setCatGroupFilter] = useState<CategoryGroup | 'ALL'>('ALL');
   const [showAdvancedCosts, setShowAdvancedCosts] = useState(
-    input.adsAcosPercent > 0 || input.affiliatePercent > 0 || input.sellerVoucherFixed > 0
+    input.adsAcosPercent > 0 ||
+      input.affiliatePercent > 0 ||
+      input.sellerVoucherFixed > 0 ||
+      input.autoTopUpPromoFixed > 0
   );
   const [copiedPrice, setCopiedPrice] = useState(false);
 
@@ -889,9 +894,26 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                 </div>
               )}
             </div>
+
+            {input.shopType === 'mall' && (
+              <div className="flex items-start justify-between gap-3 pt-1">
+                <div>
+                  <div className="text-sm font-medium text-slate-900">
+                    Biaya Pembayaran (Khusus Shopee Mall)
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    Otomatis aktif untuk Mall · Maks{' '}
+                    {formatRupiah(MALL_PAYMENT_FEE_CONFIG.cap)}/item
+                  </div>
+                </div>
+                <span className="font-mono tabular-nums text-xs font-semibold text-[#D73A1B] shrink-0 mt-0.5">
+                  {formatPercent(MALL_PAYMENT_FEE_CONFIG.rate, 2)}
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Collapsible Marketing Costs: Ads, Affiliate, Voucher */}
+          {/* Collapsible Marketing Costs: Ads, Affiliate, Voucher, Auto Top-Up */}
           <div className="pt-2 border-t border-slate-100">
             <button
               type="button"
@@ -900,7 +922,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             >
               <span className="inline-flex items-center gap-1.5">
                 <SlidersHorizontal className="h-3.5 w-3.5 text-slate-400" />
-                Budget Iklan (ACOS), Affiliate & Voucher Toko
+                Iklan (ACOS), Affiliate, Voucher & Isi Saldo Otomatis
               </span>
               <ChevronDown
                 className={`h-4 w-4 text-slate-400 transition-transform ${
@@ -910,13 +932,13 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             </button>
 
             {showAdvancedCosts && (
-              <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label
                     htmlFor="acos-input"
                     className="block text-xs font-medium text-slate-600 mb-1"
                   >
-                    Iklan / ACOS (%)
+                    Alokasi Iklan / ACOS (%)
                   </label>
                   <div className="flex items-center rounded-lg border border-slate-200 px-2.5 py-2 focus-within:border-[#EE4D2D]">
                     <input
@@ -945,7 +967,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                     htmlFor="aff-input"
                     className="block text-xs font-medium text-slate-600 mb-1"
                   >
-                    Affiliate (%)
+                    Komisi Affiliate (%)
                   </label>
                   <div className="flex items-center rounded-lg border border-slate-200 px-2.5 py-2 focus-within:border-[#EE4D2D]">
                     <input
@@ -981,6 +1003,22 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                     value={input.sellerVoucherFixed}
                     onChange={(val) =>
                       onChange((prev) => ({ ...prev, sellerVoucherFixed: val }))
+                    }
+                    placeholder="0"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="autotopup-input"
+                    className="block text-xs font-medium text-slate-600 mb-1"
+                  >
+                    Isi Saldo Iklan Otomatis (Rp)
+                  </label>
+                  <CurrencyInput
+                    id="autotopup-input"
+                    value={input.autoTopUpPromoFixed}
+                    onChange={(val) =>
+                      onChange((prev) => ({ ...prev, autoTopUpPromoFixed: val }))
                     }
                     placeholder="0"
                   />
@@ -1026,7 +1064,7 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
             {taxMeta.description}
           </p>
 
-          {input.taxMode !== 'non_pkp' ? (
+          {input.taxMode !== 'non_pkp' && (
             <label className="flex items-start gap-2.5 cursor-pointer select-none pt-1">
               <input
                 type="checkbox"
@@ -1049,29 +1087,32 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                 </span>
               </div>
             </label>
-          ) : (
-            <label className="flex items-start gap-2.5 cursor-pointer select-none pt-1">
-              <input
-                type="checkbox"
-                checked={input.includePphUmkm}
-                onChange={(e) =>
-                  onChange((prev) => ({
-                    ...prev,
-                    includePphUmkm: e.target.checked,
-                  }))
-                }
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#EE4D2D]"
-              />
-              <div className="text-xs text-slate-600 leading-relaxed">
-                <span className="font-medium text-slate-900">
-                  Cadangkan PPh Final UMKM 0,5% (PP 55/2022)
-                </span>
-                <span className="block text-slate-500 mt-0.5">
-                  Sisihkan 0,5% dari omzet bruto untuk kewajiban pajak UMKM.
-                </span>
-              </div>
-            </label>
           )}
+
+          {/* PPh Pasal 22 Marketplace 0,5% (PMK 37/2025 — Berlaku untuk PKP & Non-PKP omzet > Rp500jt/thn) */}
+          <label className="flex items-start gap-2.5 cursor-pointer select-none pt-1">
+            <input
+              type="checkbox"
+              checked={input.includePph22}
+              onChange={(e) =>
+                onChange((prev) => ({
+                  ...prev,
+                  includePph22: e.target.checked,
+                }))
+              }
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#EE4D2D]"
+            />
+            <div className="text-xs text-slate-600 leading-relaxed">
+              <span className="font-medium text-slate-900">
+                Pungutan PPh Pasal 22 Marketplace 0,5% (PMK 37/2025)
+              </span>
+              <span className="block text-slate-500 mt-0.5">
+                {input.taxMode !== 'non_pkp'
+                  ? `Dipotong langsung Shopee sebesar 0,5% × DPP (Harga ÷ ${(1 + TAX_MODES[input.taxMode].ppnRate / 100).toLocaleString('id-ID')}). Nonaktifkan jika memiliki SKB.`
+                  : 'Dipotong langsung Shopee 0,5% × Harga Bruto (omzet > Rp500 jt/tahun). Nonaktifkan jika omzet ≤ Rp500 jt & sudah unggah Surat Pernyataan.'}
+              </span>
+            </div>
+          </label>
         </div>
 
         {/* Section 6: Target Keuntungan OR Harga Jual Manual */}
@@ -1613,12 +1654,12 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                     </td>
                   </tr>
 
-                  {/* Shopee Deductions */}
+                  {/* Shopee Platform Fees */}
                   <tr className="hover:bg-slate-50/60">
                     <td className="py-2.5 pl-6 pr-3 text-slate-700">
                       <div>Biaya Administrasi ({shopGroupLabel})</div>
                       <div className="text-xs text-slate-400">
-                        Sudah termasuk PPN biaya admin Shopee
+                        Sudah termasuk PPN 11% biaya admin Shopee
                       </div>
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-slate-500">
@@ -1629,14 +1670,60 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                     </td>
                   </tr>
 
+                  {input.includeOrderProcessingFee && (
+                    <tr className="hover:bg-slate-50/60">
+                      <td className="py-2.5 pl-6 pr-3 text-slate-700">
+                        Biaya Proses Pesanan
+                        {input.avgQtyPerOrder > 1 && (
+                          <span className="text-xs text-slate-400 ml-1.5">
+                            ({formatRupiah(input.orderProcessingFee)} ÷ {input.avgQtyPerOrder} pcs)
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-slate-500">
+                        Flat
+                      </td>
+                      <td className="py-2.5 pl-3 pr-6 text-right font-mono tabular-nums text-slate-700">
+                        -{formatRupiah(result.orderProcessingFeePerUnit)}
+                      </td>
+                    </tr>
+                  )}
+
+                  {result.paymentFee.nominalRate > 0 && (
+                    <tr className="hover:bg-slate-50/60">
+                      <td className="py-2.5 pl-6 pr-3 text-slate-700">
+                        <div>Biaya Pembayaran (Shopee Mall)</div>
+                        <div className="text-xs text-slate-400">
+                          {result.paymentFee.capHit
+                            ? `Batas maksimal ${formatRupiah(result.paymentFee.capAmount)}/item tercapai`
+                            : `Tarif flat Shopee Mall · Maks ${formatRupiah(result.paymentFee.capAmount)}/item`}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-slate-500">
+                        {result.paymentFee.capHit
+                          ? `${formatPercent(result.paymentFee.effectiveRate, 2)} (Cap)`
+                          : formatPercent(result.paymentFee.nominalRate, 2)}
+                      </td>
+                      <td className="py-2.5 pl-3 pr-6 text-right font-mono tabular-nums text-slate-700">
+                        -{formatRupiah(result.paymentFee.amount)}
+                      </td>
+                    </tr>
+                  )}
+
                   {input.enableGox && result.goxFee.nominalRate > 0 && (
                     <tr className="hover:bg-slate-50/60">
                       <td className="py-2.5 pl-6 pr-3 text-slate-700">
-                        <div>Biaya Layanan Gratis Ongkir XTRA</div>
+                        <div>
+                          Biaya Gratis Ongkir XTRA —{' '}
+                          {input.productSize === 'standard'
+                            ? 'Ukuran Biasa'
+                            : 'Ukuran Khusus'}{' '}
+                          (Kategori {getEffectiveCategoryGroup(selectedCategory, input.shopType)})
+                        </div>
                         <div className="text-xs text-slate-400">
                           {result.goxFee.capHit
                             ? `Batas maksimal ${formatRupiah(result.goxFee.capAmount)}/item tercapai (efektif ${formatPercent(result.goxFee.effectiveRate, 2)})`
-                            : `${input.productSize === 'standard' ? 'Ukuran Biasa' : 'Ukuran Khusus'} · Maks ${formatRupiah(result.goxFee.capAmount)}/item`}
+                            : `Maks ${formatRupiah(result.goxFee.capAmount)}/item`}
                         </div>
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-slate-500">
@@ -1692,25 +1779,6 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                     </tr>
                   )}
 
-                  {input.includeOrderProcessingFee && (
-                    <tr className="hover:bg-slate-50/60">
-                      <td className="py-2.5 pl-6 pr-3 text-slate-700">
-                        Biaya Proses Pesanan Shopee
-                        {input.avgQtyPerOrder > 1 && (
-                          <span className="text-xs text-slate-400 ml-1.5">
-                            ({formatRupiah(input.orderProcessingFee)} ÷ {input.avgQtyPerOrder} pcs)
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-slate-500">
-                        Flat
-                      </td>
-                      <td className="py-2.5 pl-3 pr-6 text-right font-mono tabular-nums text-slate-700">
-                        -{formatRupiah(result.orderProcessingFeePerUnit)}
-                      </td>
-                    </tr>
-                  )}
-
                   {input.affiliatePercent > 0 && (
                     <tr className="hover:bg-slate-50/60">
                       <td className="py-2.5 pl-6 pr-3 text-slate-700">
@@ -1739,10 +1807,50 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                     </tr>
                   )}
 
-                  {/* Subtotal: Shopee Payout */}
+                  {result.autoTopUpPromoFixed > 0 && (
+                    <tr className="hover:bg-slate-50/60">
+                      <td className="py-2.5 pl-6 pr-3 text-slate-700">
+                        Biaya Promosi (Isi Saldo Otomatis dari Penghasilan)
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-slate-500">
+                        Flat
+                      </td>
+                      <td className="py-2.5 pl-3 pr-6 text-right font-mono tabular-nums text-slate-700">
+                        -{formatRupiah(result.autoTopUpPromoFixed)}
+                      </td>
+                    </tr>
+                  )}
+
+                  {input.includePph22 && (
+                    <tr className="hover:bg-slate-50/60">
+                      <td className="py-2.5 pl-6 pr-3 text-slate-700">
+                        <div className="font-medium text-blue-800">
+                          Pajak PPh Pasal 22 (Dipotong Langsung Shopee)
+                        </div>
+                        <div className="text-xs text-slate-400">
+                          {input.taxMode !== 'non_pkp'
+                            ? `0,50% × DPP ${formatRupiah(result.dpp)} (PMK 37/2025 PKP)`
+                            : '0,50% × Harga Bruto (PMK 37/2025 Non-PKP)'}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-blue-700">
+                        {result.sellingPrice > 0
+                          ? formatPercent(
+                              (result.pph22 / result.sellingPrice) * 100,
+                              2
+                            )
+                          : '0,50%'}
+                      </td>
+                      <td className="py-2.5 pl-3 pr-6 text-right font-mono tabular-nums text-blue-800 font-medium">
+                        -{formatRupiah(result.pph22)}
+                      </td>
+                    </tr>
+                  )}
+
+                  {/* Subtotal: Shopee Payout (Estimasi Total Penghasilan) */}
                   <tr className="bg-orange-50/40 font-semibold text-slate-900">
                     <td className="py-2.5 pl-6 pr-3">
-                      Estimasi Dana Masuk Saldo Penjual
+                      Estimasi Total Penghasilan (Dana Cair Saldo Penjual)
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-slate-500">
                       {result.sellingPrice > 0
@@ -1798,8 +1906,8 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                     </tr>
                   )}
 
-                  {/* Tax PPN / PPh Row */}
-                  {input.taxMode !== 'non_pkp' ? (
+                  {/* Tax PPN Row (Disetor Penjual PKP ke Kas Negara di luar pemotongan Shopee) */}
+                  {input.taxMode !== 'non_pkp' && (
                     <tr className="hover:bg-slate-50/60">
                       <td className="py-2.5 pl-6 pr-3 text-slate-700">
                         <div className="font-medium text-blue-800">
@@ -1830,20 +1938,6 @@ export const CalculatorView: React.FC<CalculatorViewProps> = ({
                         -{formatRupiah(result.ppnNetPayable)}
                       </td>
                     </tr>
-                  ) : (
-                    input.includePphUmkm && (
-                      <tr className="hover:bg-slate-50/60">
-                        <td className="py-2.5 pl-6 pr-3 text-slate-700">
-                          Cadangan PPh Final UMKM (PP 55/2022)
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-blue-700">
-                          0,50%
-                        </td>
-                        <td className="py-2.5 pl-3 pr-6 text-right font-mono tabular-nums text-blue-800 font-medium">
-                          -{formatRupiah(result.pphUmkm)}
-                        </td>
-                      </tr>
-                    )
                   )}
 
                   {/* Final Net Profit Row */}

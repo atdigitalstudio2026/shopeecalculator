@@ -48,7 +48,7 @@ export const RateReferenceView: React.FC<RateReferenceViewProps> = ({
         <div className="mt-5 pt-5 border-t border-slate-100 grid grid-cols-1 md:grid-cols-3 gap-6">
           <div>
             <h3 className="text-xs font-semibold text-slate-900">
-              Biaya Proses & Gratis Ongkir XTRA
+              Biaya Platform & Gratis Ongkir XTRA
             </h3>
             <ul className="mt-2 space-y-1.5 text-xs text-slate-600 leading-relaxed">
               <li>
@@ -59,18 +59,22 @@ export const RateReferenceView: React.FC<RateReferenceViewProps> = ({
                 flat per transaksi selesai.
               </li>
               <li>
-                GO XTRA Ukuran Biasa: batas maks{' '}
+                Biaya Pembayaran (khusus Shopee Mall):{' '}
                 <span className="font-mono tabular-nums font-medium text-slate-900">
-                  {formatRupiah(GOX_CAPS.standard)}
+                  1,80%
                 </span>{' '}
-                per kuantitas.
+                (maks Rp50.000/qty). Non-Star & Star+: 0%.
               </li>
               <li>
-                GO XTRA Ukuran Khusus/Besar: batas maks{' '}
+                GO XTRA: Ukuran Biasa maks{' '}
+                <span className="font-mono tabular-nums font-medium text-slate-900">
+                  {formatRupiah(GOX_CAPS.standard)}
+                </span>
+                , Ukuran Khusus maks{' '}
                 <span className="font-mono tabular-nums font-medium text-slate-900">
                   {formatRupiah(GOX_CAPS.special)}
-                </span>{' '}
-                per kuantitas.
+                </span>
+                /qty.
               </li>
             </ul>
           </div>
@@ -110,20 +114,21 @@ export const RateReferenceView: React.FC<RateReferenceViewProps> = ({
 
           <div>
             <h3 className="text-xs font-semibold text-slate-900">
-              Pajak PPN (PKP vs Non-PKP)
+              Pajak PPN & PPh Pasal 22 (PMK 37/2025)
             </h3>
             <ul className="mt-2 space-y-1.5 text-xs text-slate-600 leading-relaxed">
               <li>
-                Biaya administrasi & layanan Shopee secara otomatis sudah
-                termasuk PPN jasa platform.
+                Biaya administrasi & layanan Shopee sudah termasuk PPN 11% jasa
+                platform.
+              </li>
+              <li>
+                PPh Pasal 22 (0,5%) dipotong langsung oleh Shopee: bagi PKP
+                dihitung 0,5% × DPP (Harga ÷ 1,11); bagi Non-PKP 0,5% × Bruto
+                (omzet &gt; Rp500 jt/thn).
               </li>
               <li>
                 Penjual PKP barang umum: PPN efektif 11% (DPP Nilai Lain 11/12 ×
-                12%), inklusif di harga tayang Shopee.
-              </li>
-              <li>
-                Penjual Non-PKP: tidak memungut PPN keluaran; tersedia opsi
-                cadangan PPh Final UMKM 0,5%.
+                12%), inklusif di harga tayang.
               </li>
             </ul>
           </div>

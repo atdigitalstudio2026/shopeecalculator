@@ -221,7 +221,12 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
                       </div>
                     </td>
                     <td className="py-3.5 px-3 text-right font-mono tabular-nums text-slate-700">
-                      {formatPercent(row.adminRate, 2)}
+                      <div>{formatPercent(row.adminRate, 2)}</div>
+                      {row.paymentFeeRate > 0 && (
+                        <div className="text-[11px] text-[#D73A1B]">
+                          +{formatPercent(row.paymentFeeRate, 1)} bayar
+                        </div>
+                      )}
                     </td>
                     <td className="py-3.5 px-3 text-right font-mono tabular-nums text-slate-700">
                       {input.enableGox ? formatPercent(row.goxRate, 2) : '0%'}

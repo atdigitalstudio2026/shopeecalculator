@@ -1,6 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Menu, CheckCircle2 } from 'lucide-react';
-import { getCategoryById, ShopType } from './data/shopeeFees';
+import {
+  getCategoryById,
+  getEffectiveCategoryGroup,
+  ShopType,
+} from './data/shopeeFees';
 import {
   CalculatorInput,
   computePricing,
@@ -42,7 +46,7 @@ function buildSavedSku(input: CalculatorInput, id: string): SavedSkuItem {
       totalShopeeDeductions: res.totalShopeeDeductions,
       totalTaxBurden: res.totalTaxBurden,
       categoryName: cat.name,
-      categoryGroup: cat.group,
+      categoryGroup: getEffectiveCategoryGroup(cat, input.shopType),
     },
   };
 }
@@ -72,16 +76,21 @@ function getInitialSavedSkus(): SavedSkuItem[] {
   };
   const sample2: CalculatorInput = {
     ...DEFAULT_CALCULATOR_INPUT,
-    productName: 'TWS Bluetooth Earbuds ANC',
-    shopType: 'non_star',
-    categoryId: 'aksesoris_hp_gadget',
-    hpp: 115000,
-    packingCost: 4000,
+    productName: 'Date Crown Kurma Khenaizi (1kg) dari UAE in Box',
+    shopType: 'mall',
+    categoryId: 'kurma_bahan_pokok',
+    hpp: 58000,
+    packingCost: 2500,
+    enableGox: true,
     promoXtra: 'none',
-    adsAcosPercent: 4,
-    taxMode: 'non_pkp',
-    includePphUmkm: true,
-    targetMarginPercent: 22,
+    enableLiveXtra: true,
+    adsAcosPercent: 0,
+    autoTopUpPromoFixed: 1055,
+    taxMode: 'pkp_11',
+    hppIncludesPpnInput: true,
+    includePph22: true,
+    calcMode: 'check_margin',
+    manualSellingPrice: 95000,
   };
   const sample3: CalculatorInput = {
     ...DEFAULT_CALCULATOR_INPUT,
@@ -95,6 +104,7 @@ function getInitialSavedSkus(): SavedSkuItem[] {
     adsAcosPercent: 2,
     taxMode: 'pkp_11',
     hppIncludesPpnInput: true,
+    includePph22: true,
     targetMarginPercent: 12,
     roundingMode: '900',
   };

@@ -4,7 +4,9 @@ import {
   getCategoryById,
   GOX_CAPS,
   LIVE_XTRA_CONFIG,
+  MALL_PAYMENT_FEE_CONFIG,
   MarginMode,
+  PPH22_MARKETPLACE_CONFIG,
   ProductSizeType,
   PROMO_XTRA_CONFIG,
   PromoXtraType,
@@ -41,14 +43,15 @@ export interface CalculatorInput {
   customGoxRate: number;
 
   // Marketing / Promo costs
-  adsAcosPercent: number; // Budget iklan Shopee % dari omzet
+  adsAcosPercent: number; // Budget iklan Shopee % dari omzet (terpisah dari saldo penghasilan)
   affiliatePercent: number; // Komisi Shopee Affiliate %
   sellerVoucherFixed: number; // Voucher toko nominal Rp per pcs
+  autoTopUpPromoFixed: number; // Biaya Isi Saldo Otomatis (dari penghasilan), Rp per pcs
 
   // Tax settings
   taxMode: TaxMode;
   hppIncludesPpnInput: boolean; // Kredit PPN Masukan dari pembelian HPP (PKP)
-  includePphUmkm: boolean; // PPh Final UMKM 0,5% (jika Non-PKP)
+  includePph22: boolean; // PPh Pasal 22 Marketplace 0,5% (PMK 37/2025 — dipotong langsung Shopee)
 
   // Pricing mode & targets
   calcMode: CalcMode;
@@ -83,14 +86,17 @@ export interface CalculationResult {
 
   // Shopee deductions
   adminFee: FeeLineResult;
+  paymentFee: FeeLineResult; // Biaya Pembayaran 1,80% khusus Shopee Mall (maks Rp50rb/qty)
+  orderProcessingFeePerUnit: number;
+  totalPlatformFees: number; // Biaya Platform = Admin + Proses Pesanan + Pembayaran
   goxFee: FeeLineResult;
   promoXtraFee: FeeLineResult;
   liveXtraFee: FeeLineResult;
-  orderProcessingFeePerUnit: number;
   affiliateFee: FeeLineResult;
   sellerVoucherFixed: number;
-  totalShopeeDeductions: number; // Deducted directly from Shopee Seller Balance
-  shopeePayout: number; // Dana cair ke Saldo Penjual
+  autoTopUpPromoFixed: number; // Biaya Promosi (Isi Saldo Otomatis dari penghasilan)
+  totalShopeeDeductions: number; // Total potongan layanan & platform Shopee (sebelum pajak)
+  shopeePayout: number; // Estimasi Total Penghasilan (Dana Cair Saldo Penjual setelah potongan & PPh 22)
 
   // Marketing (external/ad wallet)
   adsFee: FeeLineResult;
@@ -102,8 +108,8 @@ export interface CalculationResult {
   ppnOutput: number; // PPN Keluaran dari harga jual
   ppnInputCredit: number; // PPN Masukan dari HPP (jika dikreditkan)
   ppnNetPayable: number; // PPN kurang bayar yang disetor ke negara
-  pphUmkm: number; // PPh Final 0,5% jika aktif (Non-PKP)
-  totalTaxBurden: number; // ppnNetPayable + pphUmkm
+  pph22: number; // PPh Pasal 22 0,5% (PKP: 0,5% × DPP; Non-PKP: 0,5% × Bruto) dipotong Shopee
+  totalTaxBurden: number; // ppnNetPayable + pph22
 
   // Profitability
   netProfit: number;
@@ -159,10 +165,11 @@ export const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   adsAcosPercent: 5,
   affiliatePercent: 0,
   sellerVoucherFixed: 0,
+  autoTopUpPromoFixed: 0,
 
   taxMode: 'pkp_11',
   hppIncludesPpnInput: true,
-  includePphUmkm: false,
+  includePph22: true,
 
   calcMode: 'find_price',
   marginMode: 'margin_price',
@@ -179,6 +186,10 @@ export function getEffectiveRates(input: CalculatorInput) {
   const adminRate = input.useCustomAdminRate
     ? Math.max(0, input.customAdminRate)
     : category.adminRate[input.shopType];
+
+  const paymentFeeRate =
+    input.shopType === 'mall' ? MALL_PAYMENT_FEE_CONFIG.rate : 0;
+  const paymentFeeCap = MALL_PAYMENT_FEE_CONFIG.cap;
 
   const goxRate = input.enableGox
     ? input.useCustomGoxRate
@@ -199,11 +210,13 @@ export function getEffectiveRates(input: CalculatorInput) {
   const liveCap = LIVE_XTRA_CONFIG.cap;
 
   const ppnRate = TAX_MODES[input.taxMode].ppnRate;
-  const pphRate = input.taxMode === 'non_pkp' && input.includePphUmkm ? 0.5 : 0;
+  const pph22Rate = input.includePph22 ? PPH22_MARKETPLACE_CONFIG.rate : 0;
 
   return {
     category,
     adminRate,
+    paymentFeeRate,
+    paymentFeeCap,
     goxRate,
     goxCap,
     promoRate,
@@ -211,7 +224,7 @@ export function getEffectiveRates(input: CalculatorInput) {
     liveRate,
     liveCap,
     ppnRate,
-    pphRate,
+    pph22Rate,
   };
 }
 
@@ -255,8 +268,9 @@ export function calculateAtPrice(
     : 0;
 
   const sellerVoucherFixed = Math.max(0, input.sellerVoucherFixed);
+  const autoTopUpPromoFixed = Math.max(0, input.autoTopUpPromoFixed || 0);
 
-  // Admin fee (uncapped %)
+  // Admin fee (uncapped %, sudah termasuk PPN 11% admin)
   const adminAmount = (P * rates.adminRate) / 100;
   const adminFee: FeeLineResult = {
     amount: adminAmount,
@@ -265,6 +279,24 @@ export function calculateAtPrice(
     capHit: false,
     capAmount: 0,
   };
+
+  // Biaya Pembayaran khusus Shopee Mall (1,80%, maks Rp50.000/qty)
+  const paymentRaw = (P * rates.paymentFeeRate) / 100;
+  const paymentCapHit =
+    rates.paymentFeeRate > 0 &&
+    rates.paymentFeeCap > 0 &&
+    paymentRaw > rates.paymentFeeCap;
+  const paymentAmount = paymentCapHit ? rates.paymentFeeCap : paymentRaw;
+  const paymentFee: FeeLineResult = {
+    amount: paymentAmount,
+    effectiveRate: P > 0 ? (paymentAmount / P) * 100 : rates.paymentFeeRate,
+    nominalRate: rates.paymentFeeRate,
+    capHit: paymentCapHit,
+    capAmount: rates.paymentFeeCap,
+  };
+
+  const totalPlatformFees =
+    adminAmount + orderProcessingFeePerUnit + paymentAmount;
 
   // Gratis Ongkir XTRA (capped)
   const goxRaw = (P * rates.goxRate) / 100;
@@ -315,7 +347,7 @@ export function calculateAtPrice(
     capAmount: 0,
   };
 
-  // Ads / ACOS
+  // Ads / ACOS (alokasi iklan tambahan di luar saldo penghasilan)
   const adsRate = Math.max(0, input.adsAcosPercent);
   const adsAmount = (P * adsRate) / 100;
   const adsFee: FeeLineResult = {
@@ -326,19 +358,7 @@ export function calculateAtPrice(
     capAmount: 0,
   };
 
-  // Shopee Payout (deducted from seller balance)
-  const totalShopeeDeductions =
-    adminAmount +
-    goxAmount +
-    promoAmount +
-    liveAmount +
-    orderProcessingFeePerUnit +
-    affAmount +
-    sellerVoucherFixed;
-
-  const shopeePayout = P - totalShopeeDeductions;
-
-  // Tax PPN & PPh calculation
+  // Tax PPN & PPh 22 (PMK 37/2025) calculation
   const t = rates.ppnRate / 100;
   const dpp = t > 0 ? P / (1 + t) : P;
   const ppnOutput = t > 0 ? P - dpp : 0;
@@ -346,10 +366,24 @@ export function calculateAtPrice(
     t > 0 && input.hppIncludesPpnInput ? hpp * (t / (1 + t)) : 0;
   const ppnNetPayable = Math.max(0, ppnOutput - ppnInputCredit);
 
-  const pphUmkm = (P * rates.pphRate) / 100;
-  const totalTaxBurden = ppnNetPayable + pphUmkm;
+  // PPh 22 0,5% dipotong langsung oleh Shopee: berbasis DPP jika PKP, bruto jika Non-PKP
+  const pph22 = (dpp * rates.pph22Rate) / 100;
+  const totalTaxBurden = ppnNetPayable + pph22;
 
-  // Net Profit
+  // Total Shopee platform & service deductions (excluding tax)
+  const totalShopeeDeductions =
+    totalPlatformFees +
+    goxAmount +
+    promoAmount +
+    liveAmount +
+    affAmount +
+    sellerVoucherFixed +
+    autoTopUpPromoFixed;
+
+  // Estimasi Total Penghasilan Shopee (dipotong langsung oleh Shopee termasuk PPh 22)
+  const shopeePayout = P - totalShopeeDeductions - pph22;
+
+  // Net Profit (PPN disetor penjual PKP ke kas negara, PPh 22 sudah dipotong di shopeePayout)
   const netProfit =
     P - totalModal - totalShopeeDeductions - adsAmount - totalTaxBurden;
   const netMarginPercent = P > 0 ? (netProfit / P) * 100 : 0;
@@ -373,12 +407,15 @@ export function calculateAtPrice(
     otherFixedCost,
     totalModal,
     adminFee,
+    paymentFee,
+    orderProcessingFeePerUnit,
+    totalPlatformFees,
     goxFee,
     promoXtraFee,
     liveXtraFee,
-    orderProcessingFeePerUnit,
     affiliateFee,
     sellerVoucherFixed,
+    autoTopUpPromoFixed,
     totalShopeeDeductions,
     shopeePayout,
     adsFee,
@@ -388,7 +425,7 @@ export function calculateAtPrice(
     ppnOutput,
     ppnInputCredit,
     ppnNetPayable,
-    pphUmkm,
+    pph22,
     totalTaxBurden,
     netProfit,
     netMarginPercent,
@@ -442,15 +479,16 @@ export function computePricing(input: CalculatorInput): CalculationResult {
   const rates = getEffectiveRates(input);
   const t = rates.ppnRate / 100;
   const ppnFraction = t > 0 ? t / (1 + t) : 0;
+  const pph22EffectiveRatio = (rates.pph22Rate / 100) / (1 + t);
 
   // Asymptotic uncapped percentage deductions (when P -> infinity, capped fees become constant)
   const uncappedRatio =
     (rates.adminRate +
       Math.max(0, input.adsAcosPercent) +
-      Math.max(0, input.affiliatePercent) +
-      rates.pphRate) /
+      Math.max(0, input.affiliatePercent)) /
       100 +
-    ppnFraction;
+    ppnFraction +
+    pph22EffectiveRatio;
 
   // Solve break-even price (NetProfit(P) = 0)
   const beSolved = solveMonotonicPrice((p) => {
@@ -511,6 +549,7 @@ export function computePricing(input: CalculatorInput): CalculationResult {
 export interface ShopComparisonRow {
   shopType: ShopType;
   adminRate: number;
+  paymentFeeRate: number;
   goxRate: number;
   idealResult: CalculationResult;
   samePriceResult: CalculationResult;
@@ -539,6 +578,7 @@ export function compareAcrossShopTypes(
     return {
       shopType,
       adminRate: rates.adminRate,
+      paymentFeeRate: rates.paymentFeeRate,
       goxRate: rates.goxRate,
       idealResult,
       samePriceResult,
